@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Devinette</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Unbounded:wght@300;400;700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f; --surface: #12121a; --card: #1a1a26;
+    --border: rgba(255,255,255,0.07); --accent: #7c6aff;
+    --accent2: #ff6a9b; --accent3: #6affdd;
+    --text: #f0eeff; --muted: rgba(240,238,255,0.45);
+    --mono: 'Space Mono', monospace; --display: 'Unbounded', sans-serif;
+  }
+  body { background:var(--bg); color:var(--text); font-family:var(--mono); min-height:100vh; display:flex; align-items:center; justify-content:center; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:linear-gradient(rgba(124,106,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(124,106,255,0.04) 1px,transparent 1px); background-size:40px 40px; animation:gridDrift 20s linear infinite; pointer-events:none; z-index:0; }
+  @keyframes gridDrift { 0%{transform:translate(0,0)} 100%{transform:translate(40px,40px)} }
+  .orb { position:fixed; border-radius:50%; filter:blur(80px); opacity:0.15; pointer-events:none; z-index:0; animation:float 8s ease-in-out infinite; }
+  .orb1 { width:400px; height:400px; background:var(--accent); top:-100px; left:-100px; }
+  .orb2 { width:300px; height:300px; background:var(--accent2); bottom:-50px; right:-50px; animation-delay:-3s; }
+  .orb3 { width:200px; height:200px; background:var(--accent3); top:50%; left:50%; animation-delay:-5s; }
+  @keyframes float { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(20px,-20px) scale(1.05)} }
+  .app { position:relative; z-index:1; width:100%; max-width:480px; padding:20px; }
+  .header { text-align:center; margin-bottom:32px; }
+  .logo { font-family:var(--display); font-weight:900; font-size:11px; letter-spacing:0.3em; color:var(--muted); text-transform:uppercase; margin-bottom:8px; }
+  .title { font-family:var(--display); font-weight:700; font-size:clamp(28px,6vw,40px); line-height:1; background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 50%,var(--accent3) 100%); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:28px; position:relative; overflow:hidden; }
+  .card::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),transparent); opacity:0.5; }
+  .screen { display:none; animation:fadeUp 0.35s ease forwards; }
+  .screen.active { display:block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  .pseudo-label { font-size:11px; letter-spacing:0.2em; color:var(--muted); text-transform:uppercase; margin-bottom:12px; display:block; }
+  .field-group { margin-bottom:16px; }
+  .pseudo-input, .pw-input {
+    width:100%; background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:14px 18px; font-family:var(--mono); font-size:15px; color:var(--text); outline:none; transition:border-color 0.2s;
+  }
+  .pseudo-input:focus, .pw-input:focus { border-color:var(--accent); }
+  .pseudo-input::placeholder, .pw-input::placeholder { color:var(--muted); }
+  .pw-wrap { position:relative; }
+  .pw-toggle { position:absolute; right:14px; top:50%; transform:translateY(-50%); background:none; border:none; color:var(--muted); cursor:pointer; font-size:16px; padding:4px; }
+  .pw-toggle:hover { color:var(--text); }
+
+  .error-msg { font-size:12px; color:var(--accent2); margin-top:6px; display:none; }
+  .error-msg.show { display:block; }
+
+  .levels-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+  .level-btn { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 12px; cursor:pointer; transition:all 0.2s; text-align:left; position:relative; overflow:hidden; }
+  .level-btn:hover { border-color:rgba(124,106,255,0.4); transform:translateY(-2px); }
+  .level-btn.selected { border-color:var(--accent); background:rgba(124,106,255,0.1); }
+  .level-btn .lvl-name { font-family:var(--display); font-weight:700; font-size:13px; color:var(--text); display:block; margin-bottom:4px; }
+  .level-btn .lvl-info { font-size:11px; color:var(--muted); }
+  .level-btn .lvl-pts { position:absolute; top:10px; right:10px; font-size:10px; color:var(--accent); font-weight:700; }
+
+  .btn-primary { width:100%; background:linear-gradient(135deg,var(--accent),var(--accent2)); border:none; border-radius:12px; padding:15px; font-family:var(--display); font-weight:700; font-size:13px; letter-spacing:0.1em; color:white; cursor:pointer; transition:all 0.2s; text-transform:uppercase; }
+  .btn-primary:hover { transform:translateY(-2px); filter:brightness(1.1); }
+  .btn-primary:active { transform:scale(0.98); }
+  .btn-ghost { background:none; border:1px solid var(--border); border-radius:12px; padding:12px; font-family:var(--mono); font-size:12px; color:var(--muted); cursor:pointer; transition:all 0.2s; width:100%; margin-top:10px; }
+  .btn-ghost:hover { border-color:rgba(255,255,255,0.2); color:var(--text); }
+
+  .profile-btn { display:flex; align-items:center; gap:10px; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:10px 14px; cursor:pointer; width:100%; text-align:left; transition:border-color 0.2s; }
+  .profile-btn:hover { border-color:var(--accent); }
+  .profile-avatar { width:34px; height:34px; border-radius:50%; background:rgba(124,106,255,0.15); border:1px solid var(--accent); display:flex; align-items:center; justify-content:center; font-family:var(--display); font-weight:700; font-size:12px; color:var(--accent); flex-shrink:0; }
+  .profile-name { font-family:var(--display); font-weight:700; font-size:13px; color:var(--text); }
+  .profile-stats { font-size:11px; color:var(--muted); margin-top:2px; }
+  .profile-cta { font-size:11px; color:var(--accent); font-weight:700; margin-left:auto; white-space:nowrap; }
+
+  .divider { display:flex; align-items:center; gap:10px; margin:16px 0; }
+  .divider-line { flex:1; height:1px; background:var(--border); }
+  .divider-text { font-size:11px; color:var(--muted); }
+
+  .game-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+  .game-pseudo { font-family:var(--display); font-weight:700; font-size:13px; }
+  .game-level-badge { font-size:10px; letter-spacing:0.15em; text-transform:uppercase; padding:4px 10px; border-radius:20px; border:1px solid var(--accent); color:var(--accent); }
+  .range-display { text-align:center; margin-bottom:24px; padding:16px; background:var(--surface); border-radius:14px; border:1px solid var(--border); }
+  .range-label { font-size:10px; color:var(--muted); letter-spacing:0.2em; text-transform:uppercase; margin-bottom:8px; }
+  .range-values { font-family:var(--display); font-size:22px; font-weight:700; color:var(--text); }
+  .range-sep { color:var(--accent); margin:0 8px; }
+  .attempts-section { margin-bottom:20px; }
+  .attempts-label { font-size:10px; color:var(--muted); letter-spacing:0.2em; text-transform:uppercase; margin-bottom:8px; display:flex; justify-content:space-between; }
+  .attempts-dots { display:flex; gap:6px; }
+  .dot { flex:1; height:6px; border-radius:3px; background:var(--surface); border:1px solid var(--border); transition:all 0.3s; }
+  .dot.used { background:var(--accent); border-color:var(--accent); }
+  .dot.last { background:var(--accent2); border-color:var(--accent2); }
+  .input-row { display:flex; gap:10px; margin-bottom:16px; }
+  .guess-input { flex:1; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 18px; font-family:var(--display); font-size:20px; font-weight:700; color:var(--text); outline:none; transition:border-color 0.2s; text-align:center; }
+  .guess-input:focus { border-color:var(--accent); }
+  .guess-input::placeholder { color:rgba(240,238,255,0.2); font-size:16px; }
+  .btn-send { background:var(--accent); border:none; border-radius:12px; width:54px; cursor:pointer; color:white; font-size:20px; transition:all 0.2s; display:flex; align-items:center; justify-content:center; }
+  .btn-send:hover { background:#9a8bff; transform:scale(1.05); }
+  .feedback-box { min-height:72px; background:var(--surface); border-radius:14px; border:1px solid var(--border); padding:14px 16px; display:flex; align-items:center; gap:12px; transition:all 0.3s; }
+  .feedback-icon { font-size:28px; flex-shrink:0; }
+  .feedback-temp { font-family:var(--display); font-weight:700; font-size:15px; line-height:1.2; }
+  .feedback-hint { font-size:11px; color:var(--muted); margin-top:3px; }
+  .temp-froid { color:#6ab0ff; } .temp-tiede { color:#ffd96a; } .temp-chaud { color:#ff9c6a; } .temp-brulant { color:#ff6a6a; } .temp-gagne { color:var(--accent3); }
+  .history { margin-top:16px; }
+  .history-title { font-size:10px; color:var(--muted); letter-spacing:0.2em; text-transform:uppercase; margin-bottom:8px; }
+  .history-list { display:flex; flex-direction:column; gap:4px; max-height:110px; overflow-y:auto; }
+  .history-item { display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:var(--bg); border-radius:8px; font-size:12px; border:1px solid var(--border); animation:slideIn 0.2s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+  .history-num { font-family:var(--display); font-weight:700; }
+
+  .end-icon { text-align:center; font-size:56px; margin-bottom:16px; }
+  .end-title { font-family:var(--display); font-weight:900; font-size:28px; text-align:center; margin-bottom:8px; }
+  .end-sub { text-align:center; color:var(--muted); font-size:13px; margin-bottom:24px; }
+  .score-display { text-align:center; padding:20px; background:var(--surface); border-radius:14px; border:1px solid var(--border); margin-bottom:20px; }
+  .score-label { font-size:10px; color:var(--muted); letter-spacing:0.2em; text-transform:uppercase; margin-bottom:6px; }
+  .score-value { font-family:var(--display); font-weight:900; font-size:48px; background:linear-gradient(135deg,var(--accent),var(--accent3)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; }
+  .score-pts { font-size:14px; color:var(--muted); margin-top:2px; }
+  .stats-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:20px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; }
+  .stat-val { font-family:var(--display); font-weight:700; font-size:20px; color:var(--text); }
+  .stat-lbl { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:0.15em; margin-top:4px; }
+
+  .lb-title { font-size:10px; color:var(--muted); letter-spacing:0.2em; text-transform:uppercase; margin-bottom:10px; }
+  .lb-list { display:flex; flex-direction:column; gap:6px; margin-bottom:20px; }
+  .lb-item { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--surface); border-radius:10px; border:1px solid var(--border); font-size:13px; }
+  .lb-rank { font-family:var(--display); font-weight:700; font-size:11px; color:var(--muted); width:20px; }
+  .lb-rank.gold { color:#ffd96a; } .lb-rank.silver { color:#b0b8c8; } .lb-rank.bronze { color:#d4875a; }
+  .lb-name { flex:1; font-weight:700; }
+  .lb-score { font-family:var(--display); font-weight:700; color:var(--accent); }
+  .lb-sub { font-size:10px; color:var(--muted); margin-top:2px; }
+
+  /* Auth modal overlay */
+  .modal-overlay { position:absolute; inset:0; background:rgba(10,10,15,0.92); border-radius:20px; z-index:10; display:flex; align-items:center; justify-content:center; padding:28px; animation:fadeUp 0.2s ease; }
+  .modal-box { width:100%; }
+  .modal-title { font-family:var(--display); font-weight:700; font-size:18px; margin-bottom:6px; }
+  .modal-sub { font-size:12px; color:var(--muted); margin-bottom:24px; line-height:1.6; }
+  .security-note { font-size:11px; color:var(--muted); background:rgba(255,106,155,0.08); border:1px solid rgba(255,106,155,0.2); border-radius:10px; padding:10px 12px; margin-bottom:20px; line-height:1.6; }
+  .security-note strong { color:var(--accent2); font-weight:700; }
+
+  #confetti { position:fixed; inset:0; pointer-events:none; z-index:999; }
+  .card.win { border-color:rgba(106,255,221,0.3); }
+  .card.win::before { background:linear-gradient(90deg,transparent,var(--accent3),transparent); }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+<canvas id="confetti"></canvas>
+
+<div class="app">
+  <div class="header">
+    <div class="logo">mini-game</div>
+    <div class="title">DEVINETTE</div>
+  </div>
+
+  <div class="card" id="mainCard">
+
+    <!-- Auth modal (shown over menu) -->
+    <div class="modal-overlay" id="authModal" style="display:none;">
+      <div class="modal-box">
+        <div class="modal-title" id="authTitle">Créer un profil</div>
+        <div class="modal-sub" id="authSub">Choisis un mot de passe pour protéger ton profil.</div>
+        <div class="security-note"><strong>Note :</strong> le mot de passe est haché (SHA-256) avant d'être stocké — personne ne peut le lire directement. Mais comme c'est un fichier local, un accès physique à l'ordi reste une limite.</div>
+        <div class="field-group">
+          <label class="pseudo-label" id="authPwLabel">Mot de passe</label>
+          <div class="pw-wrap">
+            <input class="pw-input" id="authPwInput" type="password" placeholder="••••••••" autocomplete="new-password">
+            <button class="pw-toggle" id="authPwToggle" type="button" onclick="togglePw('authPwInput','authPwToggle')">👁</button>
+          </div>
+          <div class="error-msg" id="authError">Mot de passe incorrect.</div>
+        </div>
+        <div class="field-group" id="authConfirmGroup" style="display:none;">
+          <label class="pseudo-label">Confirme le mot de passe</label>
+          <div class="pw-wrap">
+            <input class="pw-input" id="authPwConfirm" type="password" placeholder="••••••••" autocomplete="new-password">
+            <button class="pw-toggle" type="button" onclick="togglePw('authPwConfirm','')">👁</button>
+          </div>
+          <div class="error-msg" id="authConfirmError">Les mots de passe ne correspondent pas.</div>
+        </div>
+        <button class="btn-primary" id="authSubmit">Valider →</button>
+        <button class="btn-ghost" id="authCancel">Annuler</button>
+      </div>
+    </div>
+
+    <!-- Screen: Menu -->
+    <div class="screen active" id="screen-menu">
+      <div id="profilesSection" style="display:none;margin-bottom:20px;">
+        <label class="pseudo-label">Reprendre un profil</label>
+        <div id="profilesList" style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;"></div>
+        <div class="divider"><div class="divider-line"></div><span class="divider-text">ou nouveau profil</span><div class="divider-line"></div></div>
+      </div>
+      <div class="field-group">
+        <label class="pseudo-label">Nouveau pseudo</label>
+        <input class="pseudo-input" id="pseudoInput" type="text" placeholder="entrez votre pseudo..." maxlength="16">
+      </div>
+      <label class="pseudo-label">Niveau de difficulté</label>
+      <div class="levels-grid" id="levelsGrid"></div>
+      <button class="btn-primary" id="btnPlay">Jouer →</button>
+      <button class="btn-ghost" id="btnLeaderboard">Classement</button>
+    </div>
+
+    <!-- Screen: Game -->
+    <div class="screen" id="screen-game">
+      <div class="game-header">
+        <div class="game-pseudo" id="gamePseudo">-</div>
+        <div class="game-level-badge" id="gameLevelBadge">-</div>
+      </div>
+      <div class="range-display">
+        <div class="range-label">intervalle</div>
+        <div class="range-values"><span id="rangeMin">1</span><span class="range-sep">→</span><span id="rangeMax">100</span></div>
+      </div>
+      <div class="attempts-section">
+        <div class="attempts-label"><span>tentatives</span><span id="attemptsCount">0 / 7</span></div>
+        <div class="attempts-dots" id="attemptsDots"></div>
+      </div>
+      <div class="input-row">
+        <input class="guess-input" id="guessInput" type="number" placeholder="???" min="1">
+        <button class="btn-send" id="btnGuess">→</button>
+      </div>
+      <div class="feedback-box" id="feedbackBox">
+        <div class="feedback-icon">💭</div>
+        <div><div class="feedback-temp" style="color:var(--muted)">Entre ton premier nombre</div><div class="feedback-hint">Utilise les indices pour t'approcher</div></div>
+      </div>
+      <div class="history" id="historySection" style="display:none">
+        <div class="history-title">Historique</div>
+        <div class="history-list" id="historyList"></div>
+      </div>
+    </div>
+
+    <!-- Screen: End -->
+    <div class="screen" id="screen-end">
+      <div class="end-icon" id="endIcon">🎯</div>
+      <div class="end-title" id="endTitle">Bravo !</div>
+      <div class="end-sub" id="endSub">-</div>
+      <div class="score-display" id="scoreDisplay" style="display:none">
+        <div class="score-label">score</div>
+        <div class="score-value" id="scoreValue">0</div>
+        <div class="score-pts">points</div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-val" id="statEssais">-</div><div class="stat-lbl">essais</div></div>
+        <div class="stat-card"><div class="stat-val" id="statTemps">-</div><div class="stat-lbl">secondes</div></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);letter-spacing:0.2em;text-transform:uppercase;margin-bottom:8px;">ton profil</div>
+      <div class="stats-row" style="grid-template-columns:1fr 1fr 1fr;margin-bottom:20px;">
+        <div class="stat-card"><div class="stat-val" id="statTotal">-</div><div class="stat-lbl">total</div></div>
+        <div class="stat-card"><div class="stat-val" id="statBest">-</div><div class="stat-lbl">record</div></div>
+        <div class="stat-card"><div class="stat-val" id="statWins">-</div><div class="stat-lbl">victoires</div></div>
+      </div>
+      <button class="btn-primary" id="btnReplay">Rejouer →</button>
+      <button class="btn-ghost" id="btnMenuFromEnd">Menu</button>
+    </div>
+
+    <!-- Screen: Leaderboard -->
+    <div class="screen" id="screen-leaderboard">
+      <div class="lb-title">Classement</div>
+      <div class="lb-list" id="lbList"></div>
+      <button class="btn-primary" id="btnBackFromLb">← Retour</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const LEVELS = {
+  facile:    { min:1, max:50,   essais:10, pts:100,  label:'1 → 50'   },
+  normal:    { min:1, max:100,  essais:7,  pts:200,  label:'1 → 100'  },
+  difficile: { min:1, max:500,  essais:6,  pts:500,  label:'1 → 500'  },
+  extreme:   { min:1, max:1000, essais:5,  pts:1000, label:'1 → 1000' },
+};
+
+let state = {
+  pseudo:'', level:'normal', secret:0, essais:0,
+  maxEssais:7, history:[], startTime:0, players:{},
+};
+
+// ── Storage ──────────────────────────────────────────────
+function loadPlayers() {
+  try { state.players = JSON.parse(localStorage.getItem('devinette_v2') || '{}'); }
+  catch { state.players = {}; }
+}
+function savePlayers() {
+  try { localStorage.setItem('devinette_v2', JSON.stringify(state.players)); } catch {}
+}
+
+// ── Password hashing (SHA-256 via WebCrypto) ─────────────
+async function hashPassword(pw) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+// ── Auth modal logic ─────────────────────────────────────
+let authResolve = null;
+
+function togglePw(inputId) {
+  const el = document.getElementById(inputId);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function showAuthModal({ title, sub, isNew, onSubmit, onCancel }) {
+  const modal = document.getElementById('authModal');
+  document.getElementById('authTitle').textContent = title;
+  document.getElementById('authSub').textContent = sub;
+  document.getElementById('authPwInput').value = '';
+  document.getElementById('authPwConfirm').value = '';
+  document.getElementById('authError').classList.remove('show');
+  document.getElementById('authConfirmError').classList.remove('show');
+  document.getElementById('authConfirmGroup').style.display = isNew ? 'block' : 'none';
+  document.getElementById('authPwLabel').textContent = isNew ? 'Choisis un mot de passe' : 'Mot de passe';
+  modal.style.display = 'flex';
+  setTimeout(() => document.getElementById('authPwInput').focus(), 100);
+
+  document.getElementById('authSubmit').onclick = onSubmit;
+  document.getElementById('authCancel').onclick = () => { modal.style.display = 'none'; if (onCancel) onCancel(); };
+  document.getElementById('authPwInput').onkeydown = e => { if (e.key === 'Enter') { isNew ? document.getElementById('authPwConfirm').focus() : onSubmit(); } };
+  document.getElementById('authPwConfirm').onkeydown = e => { if (e.key === 'Enter') onSubmit(); };
+}
+
+function hideAuthModal() { document.getElementById('authModal').style.display = 'none'; }
+
+// ── Profile creation (new player) ────────────────────────
+function openCreateProfile(pseudo) {
+  showAuthModal({
+    title: 'Nouveau profil',
+    sub: 'Crée un mot de passe pour protéger le profil « ' + pseudo + ' ».',
+    isNew: true,
+    onSubmit: async () => {
+      const pw = document.getElementById('authPwInput').value;
+      const pw2 = document.getElementById('authPwConfirm').value;
+      if (!pw) { showAuthError('Le mot de passe ne peut pas être vide.'); return; }
+      if (pw !== pw2) {
+        document.getElementById('authConfirmError').classList.add('show');
+        return;
+      }
+      document.getElementById('authConfirmError').classList.remove('show');
+      const hash = await hashPassword(pw);
+      state.players[pseudo] = { hash, total:0, best:0, parties:0, victoires:0 };
+      savePlayers();
+      hideAuthModal();
+      state.pseudo = pseudo;
+      startGame();
+    },
+    onCancel: null,
+  });
+}
+
+// ── Profile reconnection (existing player) ───────────────
+function openLoginProfile(pseudo) {
+  let attempts = 0;
+  showAuthModal({
+    title: 'Connexion',
+    sub: 'Entre le mot de passe pour « ' + pseudo + ' ».',
+    isNew: false,
+    onSubmit: async () => {
+      const pw = document.getElementById('authPwInput').value;
+      const hash = await hashPassword(pw);
+      if (hash === state.players[pseudo].hash) {
+        hideAuthModal();
+        state.pseudo = pseudo;
+        startGame();
+      } else {
+        attempts++;
+        const msg = attempts >= 3 ? 'Mot de passe incorrect (' + attempts + ' essais).' : 'Mot de passe incorrect.';
+        showAuthError(msg);
+        document.getElementById('authPwInput').value = '';
+        document.getElementById('authPwInput').focus();
+      }
+    },
+    onCancel: null,
+  });
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+// ── Play button: decide create or login ──────────────────
+document.getElementById('btnPlay').onclick = () => {
+  const pseudo = document.getElementById('pseudoInput').value.trim() || 'Joueur';
+  if (state.players[pseudo]) {
+    openLoginProfile(pseudo);
+  } else {
+    openCreateProfile(pseudo);
+  }
+};
+
+// ── Profile list ─────────────────────────────────────────
+function renderProfiles() {
+  const entries = Object.entries(state.players);
+  const section = document.getElementById('profilesSection');
+  const list = document.getElementById('profilesList');
+  if (!entries.length) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+  list.innerHTML = '';
+  entries.sort((a,b) => b[1].total - a[1].total).forEach(([pseudo, p]) => {
+    const btn = document.createElement('button');
+    btn.className = 'profile-btn';
+    btn.innerHTML = `
+      <div class="profile-avatar">${pseudo[0].toUpperCase()}</div>
+      <div style="flex:1">
+        <div class="profile-name">${pseudo}</div>
+        <div class="profile-stats">${p.total} pts total · ${p.victoires}/${p.parties} victoires</div>
+      </div>
+      <div class="profile-cta">Connexion →</div>`;
+    btn.onclick = () => {
+      document.getElementById('pseudoInput').value = pseudo;
+      openLoginProfile(pseudo);
+    };
+    list.appendChild(btn);
+  });
+}
+
+// ── Game logic ───────────────────────────────────────────
+function calcScore(essaisUsed, maxEssais, ptsBase, duree) {
+  const ratio = 1 - (essaisUsed - 1) / maxEssais;
+  const bonusTime = Math.max(0, 30 - Math.round(duree));
+  return Math.max(10, Math.round(ptsBase * ratio + bonusTime * 5));
+}
+
+function indice(guess, secret, max) {
+  const diff = Math.abs(guess - secret);
+  const p = max / 10;
+  if (diff === 0)     return { label:'TROUVÉ !', cls:'temp-gagne',   icon:'🎯', hint:'Parfait !' };
+  if (diff <= p)      return { label:'Brûlant',  cls:'temp-brulant', icon:'🔥', hint: guess < secret ? 'Monte encore un peu' : 'Descends encore un peu' };
+  if (diff <= p*3)    return { label:'Chaud',    cls:'temp-chaud',   icon:'♨️', hint: guess < secret ? 'Monte' : 'Descends' };
+  if (diff <= p*6)    return { label:'Tiède',    cls:'temp-tiede',   icon:'🌤', hint: guess < secret ? 'Monte bien plus haut' : 'Descends bien plus bas' };
+  return               { label:'Froid',   cls:'temp-froid',   icon:'❄️', hint: guess < secret ? 'Beaucoup trop bas' : 'Beaucoup trop haut' };
+}
+
+function buildLevels() {
+  const grid = document.getElementById('levelsGrid');
+  grid.innerHTML = '';
+  Object.entries(LEVELS).forEach(([key, cfg]) => {
+    const btn = document.createElement('button');
+    btn.className = 'level-btn' + (key === state.level ? ' selected' : '');
+    btn.innerHTML = `<span class="lvl-pts">${cfg.pts} pts</span><span class="lvl-name">${key[0].toUpperCase()+key.slice(1)}</span><span class="lvl-info">${cfg.label} · ${cfg.essais} essais</span>`;
+    btn.onclick = () => { state.level = key; grid.querySelectorAll('.level-btn').forEach(b=>b.classList.remove('selected')); btn.classList.add('selected'); };
+    grid.appendChild(btn);
+  });
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+id).classList.add('active');
+}
+
+function buildDots() {
+  const dots = document.getElementById('attemptsDots');
+  dots.innerHTML = '';
+  for (let i=0; i<state.maxEssais; i++) {
+    const d = document.createElement('div'); d.className='dot'; d.id='dot-'+i;
+    dots.appendChild(d);
+  }
+}
+
+function updateDots() {
+  for (let i=0; i<state.maxEssais; i++) {
+    const d = document.getElementById('dot-'+i); if (!d) continue;
+    d.className = 'dot';
+    if (i < state.essais-1) d.classList.add('used');
+    else if (i === state.essais-1) d.classList.add('last');
+  }
+  document.getElementById('attemptsCount').textContent = state.essais + ' / ' + state.maxEssais;
+}
+
+function addHistory(num, ind) {
+  document.getElementById('historySection').style.display = 'block';
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  item.innerHTML = `<span class="history-num">${num}</span><span class="history-temp ${ind.cls}">${ind.label}</span>`;
+  document.getElementById('historyList').prepend(item);
+}
+
+function startGame() {
+  const cfg = LEVELS[state.level];
+  state.secret = Math.floor(Math.random()*(cfg.max-cfg.min+1))+cfg.min;
+  state.essais = 0; state.maxEssais = cfg.essais; state.history = [];
+  state.startTime = Date.now();
+  document.getElementById('gamePseudo').textContent = state.pseudo;
+  document.getElementById('gameLevelBadge').textContent = state.level;
+  document.getElementById('rangeMin').textContent = cfg.min;
+  document.getElementById('rangeMax').textContent = cfg.max;
+  document.getElementById('guessInput').min = cfg.min;
+  document.getElementById('guessInput').max = cfg.max;
+  document.getElementById('guessInput').value = '';
+  document.getElementById('historySection').style.display = 'none';
+  document.getElementById('historyList').innerHTML = '';
+  document.getElementById('feedbackBox').innerHTML = '<div class="feedback-icon">💭</div><div><div class="feedback-temp" style="color:var(--muted)">Entre ton premier nombre</div><div class="feedback-hint">Utilise les indices pour t\'approcher</div></div>';
+  document.getElementById('mainCard').classList.remove('win');
+  buildDots(); updateDots();
+  showScreen('game');
+  setTimeout(() => document.getElementById('guessInput').focus(), 300);
+}
+
+function doGuess() {
+  const cfg = LEVELS[state.level];
+  const val = parseInt(document.getElementById('guessInput').value);
+  if (isNaN(val) || val < cfg.min || val > cfg.max) {
+    document.getElementById('guessInput').style.borderColor = 'var(--accent2)';
+    setTimeout(() => document.getElementById('guessInput').style.borderColor='', 500);
+    return;
+  }
+  state.essais++;
+  updateDots();
+  const ind = indice(val, state.secret, cfg.max);
+  addHistory(val, ind);
+  document.getElementById('feedbackBox').innerHTML = `<div class="feedback-icon">${ind.icon}</div><div><div class="feedback-temp ${ind.cls}">${ind.label}</div><div class="feedback-hint">${ind.hint}</div></div>`;
+  document.getElementById('guessInput').value = '';
+  document.getElementById('guessInput').focus();
+
+  if (val === state.secret) {
+    const duree = (Date.now()-state.startTime)/1000;
+    const score = calcScore(state.essais, state.maxEssais, cfg.pts, duree);
+    const p = state.players[state.pseudo];
+    p.total += score; p.best = Math.max(p.best, score); p.parties++; p.victoires++;
+    savePlayers();
+    document.getElementById('mainCard').classList.add('win');
+    setTimeout(() => showEnd(true, score, duree), 600);
+    launchConfetti();
+    return;
+  }
+  if (state.essais >= state.maxEssais) {
+    const duree = (Date.now()-state.startTime)/1000;
+    state.players[state.pseudo].parties++;
+    savePlayers();
+    setTimeout(() => showEnd(false, 0, duree), 400);
+  }
+}
+
+function showEnd(won, score, duree) {
+  const p = state.players[state.pseudo] || { total:0, best:0, parties:0, victoires:0 };
+  if (won) {
+    document.getElementById('endIcon').textContent = '🏆';
+    document.getElementById('endTitle').textContent = 'Bravo ' + state.pseudo + ' !';
+    document.getElementById('endSub').textContent = 'Trouvé en ' + state.essais + ' essai' + (state.essais>1?'s':'') + ' !';
+    document.getElementById('scoreDisplay').style.display = 'block';
+    document.getElementById('scoreValue').textContent = score;
+  } else {
+    document.getElementById('endIcon').textContent = '💀';
+    document.getElementById('endTitle').textContent = 'Perdu !';
+    document.getElementById('endSub').textContent = "C'était " + state.secret + ". Retente ta chance !";
+    document.getElementById('scoreDisplay').style.display = 'none';
+  }
+  document.getElementById('statEssais').textContent = state.essais + ' / ' + state.maxEssais;
+  document.getElementById('statTemps').textContent = Math.round(duree) + 's';
+  document.getElementById('statTotal').textContent = p.total + ' pts';
+  document.getElementById('statBest').textContent = p.best + ' pts';
+  document.getElementById('statWins').textContent = p.victoires + ' / ' + p.parties;
+  showScreen('end');
+}
+
+function showLeaderboard() {
+  const list = document.getElementById('lbList');
+  const rankCls = ['gold','silver','bronze'];
+  const entries = Object.entries(state.players).map(([pseudo,p])=>({pseudo,...p})).sort((a,b)=>b.total-a.total);
+  if (!entries.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px">Aucun score encore !</div>';
+  } else {
+    list.innerHTML = entries.map((s,i) => `
+      <div class="lb-item">
+        <div class="lb-rank ${rankCls[i]||''}">#${i+1}</div>
+        <div style="flex:1"><div class="lb-name">${s.pseudo}</div><div class="lb-sub">record : ${s.best} pts · ${s.victoires}/${s.parties} victoires</div></div>
+        <div class="lb-score">${s.total} pts</div>
+      </div>`).join('');
+  }
+  showScreen('leaderboard');
+}
+
+function launchConfetti() {
+  const canvas = document.getElementById('confetti');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const particles = Array.from({length:80}, ()=>({
+    x:Math.random()*canvas.width, y:Math.random()*-canvas.height,
+    w:Math.random()*8+4, h:Math.random()*4+2,
+    color:['#7c6aff','#ff6a9b','#6affdd','#ffd96a','#ff9c6a'][Math.floor(Math.random()*5)],
+    speed:Math.random()*3+2, spin:Math.random()*0.2-0.1,
+    angle:Math.random()*Math.PI*2, drift:Math.random()*2-1,
+  }));
+  let frame=0;
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    particles.forEach(p => {
+      p.y+=p.speed; p.x+=p.drift; p.angle+=p.spin;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.angle);
+      ctx.fillStyle=p.color; ctx.globalAlpha=Math.max(0,1-frame/120);
+      ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore();
+    });
+    frame++;
+    if (frame<140) requestAnimationFrame(draw);
+    else ctx.clearRect(0,0,canvas.width,canvas.height);
+  }
+  draw();
+}
+
+// ── Events ───────────────────────────────────────────────
+document.getElementById('pseudoInput').addEventListener('keydown', e => { if (e.key==='Enter') document.getElementById('btnPlay').click(); });
+document.getElementById('guessInput').addEventListener('keydown', e => { if (e.key==='Enter') doGuess(); });
+document.getElementById('btnGuess').onclick = doGuess;
+document.getElementById('btnReplay').onclick = startGame;
+document.getElementById('btnMenuFromEnd').onclick = () => { loadPlayers(); renderProfiles(); showScreen('menu'); };
+document.getElementById('btnLeaderboard').onclick = () => { loadPlayers(); showLeaderboard(); };
+document.getElementById('btnBackFromLb').onclick = () => showScreen('menu');
+
+// ── Init ─────────────────────────────────────────────────
+loadPlayers();
+buildLevels();
+renderProfiles();
+</script>
+</body>
+</html>
